@@ -10,12 +10,15 @@ from app.services.ledger import (
     transfer_funds,
     TransferError,
 )
+from app.services.rate_limiter import init_redis, close_redis, is_rate_limited
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db_pool()
+    await init_redis()
     yield
+    await close_redis()
     await close_db_pool()
 
 
@@ -40,6 +43,12 @@ async def api_transfer(
     req: TransferRequest,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
+    if await is_rate_limited(str(req.from_account_id)):
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Max 100 transfers per minute per account.",
+        )
+
     try:
         return await transfer_funds(
             get_pool(),
