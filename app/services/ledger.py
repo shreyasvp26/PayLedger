@@ -23,7 +23,6 @@ def _compute_request_hash(
         "amount": amount,
         "description": description,
     }
-    # sort_keys=True guarantees identical payloads always produce the exact same hash
     canonical = json.dumps(payload, sort_keys=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -84,7 +83,6 @@ async def transfer_funds(
                 )
 
                 if inserted is None:
-                    # Key already exists (either committed earlier, or we just waited for it)
                     existing = await conn.fetchrow(
                         """
                         SELECT request_hash, response_body
@@ -167,6 +165,26 @@ async def transfer_funds(
                 "status": tx["status"],
                 "created_at": tx["created_at"].isoformat(),
             }
+
+            # 5b. Transactional Outbox: schedule webhooks for receiver's active endpoints
+            endpoints = await conn.fetch(
+                """
+                SELECT id
+                FROM webhook_endpoints
+                WHERE account_id = $1 AND is_active = TRUE
+                """,
+                to_account_id,
+            )
+            for ep in endpoints:
+                await conn.execute(
+                    """
+                    INSERT INTO outbox_events (endpoint_id, transaction_id, event_type, payload)
+                    VALUES ($1, $2, 'transfer.completed', $3::jsonb)
+                    """,
+                    ep["id"],
+                    tx["id"],
+                    json.dumps(result),
+                )
 
             # 6. Save response for future retries using the same idempotency key
             if idempotency_key:

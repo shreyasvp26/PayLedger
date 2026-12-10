@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import FastAPI, Header, HTTPException
 
 from app.db import init_db_pool, close_db_pool, get_pool
-from app.schemas import CreateAccountRequest, TransferRequest
+from app.schemas import CreateAccountRequest, CreateWebhookRequest, TransferRequest
 from app.services.ledger import (
     create_account,
     get_account,
@@ -11,6 +11,7 @@ from app.services.ledger import (
     TransferError,
 )
 from app.services.rate_limiter import init_redis, close_redis, is_rate_limited
+from app.services.webhooks import register_webhook, WebhookError
 
 
 @asynccontextmanager
@@ -36,6 +37,14 @@ async def api_get_account(account_id: UUID):
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
     return account
+
+
+@app.post("/webhooks", status_code=201)
+async def api_register_webhook(req: CreateWebhookRequest):
+    try:
+        return await register_webhook(get_pool(), req.account_id, str(req.url))
+    except WebhookError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
 
 
 @app.post("/transfers", status_code=201)

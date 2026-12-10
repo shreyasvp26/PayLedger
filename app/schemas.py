@@ -1,5 +1,5 @@
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl
 
 
 class CreateAccountRequest(BaseModel):
@@ -12,3 +12,8 @@ class TransferRequest(BaseModel):
     to_account_id: UUID
     amount: int = Field(..., gt=0)  # Must be strictly positive integer
     description: str | None = None
+
+
+class CreateWebhookRequest(BaseModel):
+    account_id: UUID
+    url: HttpUrl
