@@ -11,7 +11,13 @@ from app.services.ledger import (
     TransferError,
 )
 from app.services.rate_limiter import init_redis, close_redis, is_rate_limited
-from app.services.webhooks import register_webhook, WebhookError
+from app.services.webhooks import (
+    register_webhook,
+    list_dlq_events,
+    replay_dlq_event,
+    WebhookError,
+)
+
 
 
 @asynccontextmanager
@@ -76,3 +82,14 @@ async def health_check():
         await conn.fetchval("SELECT 1")
     return {"status": "ok"}
 
+@app.get("/webhooks/dlq")
+async def api_list_dlq(limit: int = 50):
+    return await list_dlq_events(get_pool(), limit=limit)
+
+
+@app.post("/webhooks/dlq/{event_id}/replay")
+async def api_replay_dlq(event_id: UUID):
+    try:
+        return await replay_dlq_event(get_pool(), event_id)
+    except WebhookError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
