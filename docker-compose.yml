@@ -10,6 +10,7 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U payuser -d payledger" ]
       interval: 5s
@@ -21,6 +22,35 @@ services:
     container_name: payledger_redis
     ports:
       - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: payledger_api
+    environment:
+      DATABASE_URL: postgresql://payuser:paypassword@db:5432/payledger
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    container_name: payledger_worker
+    command: [ "python", "-m", "app.worker" ]
+    environment:
+      DATABASE_URL: postgresql://payuser:paypassword@db:5432/payledger
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

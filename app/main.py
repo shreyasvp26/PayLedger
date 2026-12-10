@@ -69,3 +69,10 @@ async def api_transfer(
         )
     except TransferError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
+
+@app.get("/health")
+async def health_check():
+    async with get_pool().acquire() as conn:
+        await conn.fetchval("SELECT 1")
+    return {"status": "ok"}
+

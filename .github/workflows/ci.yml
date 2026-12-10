@@ -1,0 +1,48 @@
+name: PayLedger CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install test dependencies
+        run: pip install -r requirements.txt
+
+      - name: Start Postgres, Redis, and FastAPI via Docker Compose
+        run: docker compose up --build -d db redis api
+
+      - name: Wait for API health check
+        run: |
+          for i in {1..30}; do
+            if curl -sf http://127.0.0.1:8000/health; then
+              echo "API is healthy!"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker compose logs api
+          exit 1
+
+      - name: Run full Pytest suite
+        env:
+          DATABASE_URL: postgresql://payuser:paypassword@localhost:5432/payledger
+          REDIS_URL: redis://localhost:6379/0
+        run: pytest -v
+
+      - name: Tear down containers
+        if: always()
+        run: docker compose down -v
