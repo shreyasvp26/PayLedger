@@ -1,18 +1,20 @@
+import os
 import random
 import uuid
 import httpx
 from locust import HttpUser, task, events
 
 ACCOUNT_IDS: list[str] = []
+NUM_ACCOUNTS = int(os.getenv("LOADTEST_ACCOUNTS", "500"))
 
 
 @events.test_start.add_listener
 def setup_accounts(environment, **kwargs):
-    """Create 50 funded accounts once before the load test begins."""
+    """Seed funded accounts once before the load test begins."""
     base_url = environment.host or "http://127.0.0.1:8000"
     ACCOUNT_IDS.clear()
     with httpx.Client(timeout=15.0) as client:
-        for i in range(50):
+        for i in range(NUM_ACCOUNTS):
             res = client.post(
                 f"{base_url}/accounts",
                 json={"owner_name": f"LoadUser_{i}", "initial_balance": 10_000_000},
