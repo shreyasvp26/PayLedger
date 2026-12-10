@@ -34,6 +34,7 @@ services:
     environment:
       DATABASE_URL: postgresql://payuser:paypassword@db:5432/payledger
       REDIS_URL: redis://redis:6379/0
+      ALLOW_LOOPBACK_WEBHOOKS: "${ALLOW_LOOPBACK_WEBHOOKS:-true}"
     ports:
       - "8000:8000"
     depends_on:
