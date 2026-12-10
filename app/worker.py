@@ -7,6 +7,10 @@ import asyncpg
 import httpx
 from dotenv import load_dotenv
 
+from prometheus_client import start_http_server
+from app.metrics import WEBHOOK_DELIVERIES_TOTAL, WEBHOOK_DELIVERY_DURATION_SECONDS
+
+
 from app.services.webhooks import compute_hmac_signature
 
 load_dotenv()
